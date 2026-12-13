@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.lnk
+*.bak
+dist/*.exe
+dist/*.zip
+dist/*.sha256

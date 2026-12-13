@@ -1,0 +1,197 @@
+﻿<Window x:Class="WindowShelf.Drawer" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="后台收纳箱" Icon="Shelf.ico"
+ WindowStyle="None" ShowInTaskbar="False" AllowsTransparency="True" Topmost="True" ResizeMode="NoResize"
+ Width="400" Height="576" Background="Transparent" FontFamily="Segoe UI, Microsoft YaHei UI"
+ FontSize="14" Foreground="#152E39" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Sub" Color="#546D79"/>
+  <SolidColorBrush x:Key="Teal" Color="#006C69"/>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{StaticResource Teal}"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,6"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+       <Grid>
+        <Border x:Name="overlay" CornerRadius="9"/>
+        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="overlay" Property="Background" Value="#15076B70"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="overlay" Property="Background" Value="#200F817A"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="overlay" Property="Background" Value="#2700313E"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="Button" x:Key="Primary" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#007974"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Height" Value="44"/><Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style TargetType="Button" x:Key="Glyph" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/>
+   <Setter Property="Foreground" Value="#3C5762"/><Setter Property="Height" Value="34"/><Setter Property="Width" Value="34"/><Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style TargetType="Button" x:Key="KeyButton" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#E6F1F1"/><Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="FontSize" Value="13"/>
+   <Setter Property="MinWidth" Value="150"/><Setter Property="Margin" Value="0,4"/>
+  </Style>
+  <DataTemplate x:Key="Details">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Image Source="{Binding Icon}" Width="30" Height="30" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+     <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Text="{Binding App}" Margin="0,3,0,0" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Sub}"/>
+    </StackPanel>
+   </Grid>
+  </DataTemplate>
+  <DataTemplate x:Key="Stored">
+   <Button Click="RestoreClick" ToolTip="{Binding Title}" HorizontalContentAlignment="Stretch" Foreground="#152E39" Padding="12,11" Margin="0,0,3,7" Background="White" BorderThickness="1" BorderBrush="#DDE7EB">
+    <DockPanel>
+     <Border DockPanel.Dock="Right" Background="#E4F6F2" CornerRadius="7" Padding="10,5" Margin="8,0,0,0" VerticalAlignment="Center">
+      <TextBlock Text="恢复" Foreground="{StaticResource Teal}" FontSize="13"/>
+     </Border>
+     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Details}"/>
+    </DockPanel>
+   </Button>
+  </DataTemplate>
+  <DataTemplate x:Key="Candidate">
+   <CheckBox IsChecked="{Binding Selected,Mode=TwoWay,NotifyOnSourceUpdated=True}" Cursor="Hand" ToolTip="{Binding Title}" Margin="0,0,3,6" SourceUpdated="SelectionUpdated">
+    <CheckBox.Template>
+     <ControlTemplate TargetType="CheckBox">
+      <Border x:Name="box" CornerRadius="9" BorderThickness="1" BorderBrush="#DFE9EC" Background="White" Padding="11,9">
+       <DockPanel>
+        <Border DockPanel.Dock="Right" x:Name="check" Width="19" Height="19" Margin="10,0,1,0" CornerRadius="5" BorderThickness="1" BorderBrush="#92A8B2">
+         <Path x:Name="tick" Visibility="Hidden" Data="M 0,4 L 4,8 L 11,0" StrokeThickness="1.8" Stroke="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Details}"/>
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#EFFAF9"/></Trigger>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="check" Property="Background" Value="#007974"/><Setter TargetName="check" Property="BorderBrush" Value="#007974"/>
+        <Setter TargetName="tick" Property="Visibility" Value="Visible"/><Setter TargetName="box" Property="BorderBrush" Value="#41A9A1"/>
+        <Setter TargetName="box" Property="Background" Value="#EDFAF8"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </CheckBox.Template>
+   </CheckBox>
+  </DataTemplate>
+ </Window.Resources>
+ <Border x:Name="Panel" CornerRadius="20" BorderThickness="1" BorderBrush="#AAC1C9" Margin="10">
+  <Border.RenderTransform><TranslateTransform x:Name="Slide"/></Border.RenderTransform>
+  <Border.Effect><DropShadowEffect BlurRadius="17" ShadowDepth="2" Opacity=".17" Color="#143747"/></Border.Effect>
+  <Border.Background>
+   <LinearGradientBrush StartPoint="0,0" EndPoint="0.45,1">
+    <GradientStop Color="#E0F5F1"/><GradientStop Color="#F7FAFC" Offset=".38"/><GradientStop Color="#F1F6F9" Offset="1"/>
+   </LinearGradientBrush>
+  </Border.Background>
+  <Grid Margin="20,15,20,14">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel Margin="0,0,-5,16" LastChildFill="False">
+    <Image x:Name="Logo" Width="33" Height="33" Source="Shelf.ico" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <Button x:Name="Back" Style="{StaticResource Glyph}" Content="&#xE72B;" Click="HomeClick" ToolTip="返回" Visibility="Collapsed"/>
+    <TextBlock x:Name="Heading" Text="后台收纳箱" FontWeight="SemiBold" FontSize="19" VerticalAlignment="Center" Margin="10,0,0,1"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Content="&#xE8BB;" Click="DismissClick" ToolTip="收起抽屉  Esc"/>
+    <Button DockPanel.Dock="Right" x:Name="Gear" Style="{StaticResource Glyph}" Content="&#xE713;" Click="SettingsClick" ToolTip="设置"/>
+    <Button DockPanel.Dock="Right" x:Name="Pin" Style="{StaticResource Glyph}" Content="&#xE718;" Click="PinClick" ToolTip="保持抽屉展开"/>
+   </DockPanel>
+   <Grid Grid.Row="1" x:Name="Home">
+    <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="已收纳" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <Border CornerRadius="9" Margin="7,0" Background="#D3EBE9" Padding="7,1"><TextBlock x:Name="Total" Foreground="{StaticResource Teal}" FontSize="12" Text="0"/></Border>
+    </StackPanel>
+    <Button x:Name="AllButton" HorizontalAlignment="Right" Margin="0,0,-7,0" FontSize="13" Content="全部恢复" Click="AllClick"/>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,8,0,8">
+     <ItemsControl x:Name="StoredList" ItemTemplate="{StaticResource Stored}"/>
+    </ScrollViewer>
+    <StackPanel x:Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <Viewbox MaxWidth="176" Height="113" Margin="0,0,0,16">
+      <Canvas Width="180" Height="120">
+       <Ellipse Width="148" Height="22" Fill="#DEEDEE" Canvas.Top="97" Canvas.Left="16"/>
+       <Path Data="M15,41 h12 M21,35 v12 M150,22 h8 M154,18 v8" Stroke="#43B4AA" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M30,76 L47,45 Q49,41 55,41 H126 Q131,41 134,46 L150,76 Z" Fill="#176E76"/>
+       <Border Canvas.Left="55" Canvas.Top="10" Width="83" Height="64" Background="#BDE7DF" BorderThickness="1.5" BorderBrush="#67BDB8" CornerRadius="9" RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform><RotateTransform Angle="10"/></Border.RenderTransform>
+       </Border>
+       <Border Canvas.Left="45" Canvas.Top="20" Width="84" Height="61" Background="White" BorderThickness="2" BorderBrush="#399C99" CornerRadius="9" RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform><RotateTransform Angle="-6"/></Border.RenderTransform>
+        <StackPanel Margin="10,8">
+         <StackPanel Orientation="Horizontal"><Ellipse Width="5" Height="5" Fill="#F3AF62"/><Ellipse Width="5" Height="5" Margin="4,0" Fill="#63BCB6"/></StackPanel>
+         <Rectangle Height="5" Fill="#B5DDDD" RadiusX="2" RadiusY="2" Margin="0,9,0,5"/><Rectangle Width="40" HorizontalAlignment="Left" Height="5" RadiusX="2" RadiusY="2" Fill="#DFEBEF"/>
+        </StackPanel>
+       </Border>
+       <Path Data="M30,72 Q30,69 35,69 H66 Q70,69 73,77 Q75,82 81,82 H99 Q105,82 108,76 Q110,69 115,69 H145 Q150,69 150,74 V96 Q150,108 138,108 H42 Q30,108 30,96 Z">
+        <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1"><GradientStop Color="#39C3B4"/><GradientStop Color="#008078" Offset="1"/></LinearGradientBrush></Path.Fill>
+       </Path>
+       <Rectangle Canvas.Left="79" Canvas.Top="92" RadiusX="2" RadiusY="2" Width="22" Height="4" Fill="#A6EFE2"/>
+      </Canvas>
+     </Viewbox>
+     <TextBlock Text="还没有收纳窗口" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+     <TextBlock x:Name="Hint" Margin="0,9,0,0" FontSize="13" Foreground="{StaticResource Sub}" TextAlignment="Center"/>
+    </StackPanel>
+    <Button Grid.Row="2" Style="{StaticResource Primary}" Click="PickClick">
+     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,9,0" VerticalAlignment="Center"/><TextBlock Text="选择窗口收纳"/></StackPanel>
+    </Button>
+   </Grid>
+   <Grid x:Name="Picker" Grid.Row="1" Visibility="Collapsed">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Content="&#xE72C;" ToolTip="刷新列表" Click="RefreshClick" Margin="6,0,0,0"/>
+     <Border Background="White" BorderBrush="#C7DBDF" BorderThickness="1" CornerRadius="9" Padding="11,8">
+      <Grid>
+       <TextBlock x:Name="Placeholder" Foreground="#637E89" Text="搜索窗口标题或进程名"/>
+       <TextBox Background="Transparent" BorderThickness="0" Padding="0" x:Name="Filter" TextChanged="FilterChanged"/>
+      </Grid>
+     </Border>
+    </DockPanel>
+    <ScrollViewer Grid.Row="1" x:Name="CandidateScroll" VerticalScrollBarVisibility="Auto" Margin="0,14,0,10"><ItemsControl x:Name="Candidates" ItemTemplate="{StaticResource Candidate}"/></ScrollViewer>
+    <TextBlock Grid.Row="1" x:Name="NoMatch" Foreground="{StaticResource Sub}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="没有符合条件的窗口"/>
+    <Button Grid.Row="2" Style="{StaticResource Primary}" x:Name="StoreButton" Click="StoreClick"/>
+   </Grid>
+   <ScrollViewer Grid.Row="1" x:Name="Settings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,3,4,3">
+     <TextBlock Text="屏幕边缘抽屉" FontWeight="SemiBold" Margin="0,0,0,10"/>
+     <Grid><TextBlock Text="触发位置" VerticalAlignment="Center"/>
+      <ComboBox x:Name="Edge" Width="150" Padding="8,5" HorizontalAlignment="Right" SelectionChanged="ChangeSetting">
+       <ComboBoxItem>右侧中段</ComboBoxItem><ComboBoxItem>左侧中段</ComboBoxItem><ComboBoxItem>关闭</ComboBoxItem>
+      </ComboBox>
+     </Grid>
+     <Grid Margin="0,10,0,0"><TextBlock Text="鼠标停留时间" VerticalAlignment="Center"/>
+      <ComboBox x:Name="Delay" Width="150" Padding="8,5" HorizontalAlignment="Right" SelectionChanged="ChangeSetting">
+       <ComboBoxItem>0.3 秒</ComboBoxItem><ComboBoxItem>0.5 秒</ComboBoxItem><ComboBoxItem>0.9 秒</ComboBoxItem>
+      </ComboBox>
+     </Grid>
+     <Border Height="1" Background="#DCE7E9" Margin="0,17,0,10"/>
+     <DockPanel><Button Content="恢复默认" DockPanel.Dock="Right" Click="DefaultClick" FontSize="13" Margin="0,0,-8,0"/>
+      <TextBlock Text="全局快捷键" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <Grid><TextBlock Text="收纳当前窗口" VerticalAlignment="Center"/><Button x:Name="K0" Style="{StaticResource KeyButton}" Click="RecordClick"/></Grid>
+     <Grid><TextBlock Text="打开或收起抽屉" VerticalAlignment="Center"/><Button x:Name="K1" Style="{StaticResource KeyButton}" Click="RecordClick"/></Grid>
+     <Grid><TextBlock Text="全部恢复" VerticalAlignment="Center"/><Button x:Name="K2" Style="{StaticResource KeyButton}" Click="RecordClick"/></Grid>
+     <TextBlock FontSize="12" Foreground="{StaticResource Sub}" Text="点击快捷键后按下新组合，按 Esc 取消。" Margin="0,7,0,0"/>
+     <Border Height="1" Background="#DCE7E9" Margin="0,16"/>
+     <CheckBox x:Name="Startup" Content="登录 Windows 后在托盘启动" VerticalContentAlignment="Center" Click="StartupClick"/>
+     <Button Content="恢复所有窗口并退出" Foreground="#9C4643" HorizontalAlignment="Left" Margin="-9,12,0,0" Click="ExitClick"/>
+    </StackPanel>
+   </ScrollViewer>
+   <DockPanel Grid.Row="2" Margin="0,15,0,0">
+    <TextBlock x:Name="HotLabel" DockPanel.Dock="Right" Foreground="{StaticResource Sub}" FontSize="12"/>
+    <Ellipse Width="7" Height="7" Fill="#15A08A" Margin="1,0,7,0"/>
+    <TextBlock x:Name="EdgeLabel" FontSize="12" Foreground="{StaticResource Sub}"/>
+   </DockPanel>
+   <Border Grid.Row="1" x:Name="Notice" CornerRadius="9" VerticalAlignment="Top" Background="#FFF0D6" Padding="10" Visibility="Collapsed" IsHitTestVisible="False">
+    <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#723E0D" FontSize="13"/>
+   </Border>
+  </Grid>
+ </Border>
+</Window>

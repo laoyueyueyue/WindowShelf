@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net48</TargetFramework>
+  <UseWPF>true</UseWPF>
+  <UseWindowsForms>true</UseWindowsForms>
+  <OutputType>Exe</OutputType>
+  <LangVersion>latest</LangVersion>
+  <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+  <NuGetAudit>false</NuGetAudit>
+ </PropertyGroup>
+ <ItemGroup><ProjectReference Include="../src/WindowShelf.csproj" /></ItemGroup>
+</Project>
