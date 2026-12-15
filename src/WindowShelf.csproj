@@ -11,7 +11,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>WindowShelf.Program</StartupObject>
     <Product>后台收纳箱</Product>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <DebugType>embedded</DebugType>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>

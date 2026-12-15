@@ -26,7 +26,8 @@ namespace WindowShelf
         readonly DispatcherTimer timer=new DispatcherTimer();
         readonly int[] dwell={300,500,900};
         readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
-        long entered=-1, left=-1, noticeUntil, checkAt, suppressUntil, idleSince=-1;
+        readonly int taskbarCreated=RegisterWindowMessage("TaskbarCreated");
+        long entered=-1, left=-1, noticeUntil, checkAt, suppressUntil, helperCheck=10000, trayRefresh=-1;
         bool edgeOpen, loaded, exiting, pinned;
         int recording=-1;
         List<Entry> available=new List<Entry>();
@@ -70,7 +71,7 @@ namespace WindowShelf
                 if(IsVisible && !IsActive && !edgeOpen && !pinned && !Edge.IsDropDownOpen && !Delay.IsDropDownOpen) Dismiss();
             }));
             Closing+=(s,e)=>{ if(!exiting && !Dispatcher.HasShutdownStarted) {e.Cancel=true;Dismiss();} };
-            Application.Current.SessionEnding+=(s,e)=>{exiting=true;shelf.RestoreAll();};
+            Application.Current.SessionEnding+=(s,e)=>{Diagnostics.Write("session ending");exiting=true;shelf.RestoreAll();};
             timer.Interval=TimeSpan.FromMilliseconds(100);
             timer.Tick+=Tick;
             timer.Start();
@@ -79,6 +80,11 @@ namespace WindowShelf
 
         IntPtr Hook(IntPtr h,int msg,IntPtr wp,IntPtr lp,ref bool handled)
         {
+            if(taskbarCreated!=0 && msg==taskbarCreated)
+            {
+                trayRefresh=clock.ElapsedMilliseconds+1200;
+                entered=left=-1;
+            }
             if(msg!=0x312) return IntPtr.Zero;
             handled=true;
             if(recording>=0) {Warn("该组合已绑定，请换一个。");return IntPtr.Zero;}
@@ -115,11 +121,21 @@ namespace WindowShelf
                 shelf.Check();
                 checkAt=now+(shelf.Items.Any(i=>!i.Hidden || i.Restoring)?100:950);
             }
-            if(shelf.Items.Count!=0) idleSince=-1;
-            else if(Rescue.Ready)
+            if(now>=helperCheck)
             {
-                if(idleSince<0) idleSince=now;
-                else if(now-idleSince>10000) Rescue.ReleaseIdle();
+                helperCheck=now+30000;
+                if(!Rescue.Ready && !Rescue.Ensure()) Diagnostics.Write("helper unavailable");
+            }
+            if(trayRefresh>=0 && now>=trayRefresh && !exiting)
+            {
+                trayRefresh=-1;
+                try
+                {
+                    tray.Visible=false;
+                    tray.Visible=true;
+                    Diagnostics.Write("taskbar recreated; tray registered");
+                }
+                catch(Exception ex) { Diagnostics.Write("tray registration failed",ex); }
             }
             if(Edge.SelectedIndex==2 || now<suppressUntil || menu.Visible || (IsVisible && (!edgeOpen || pinned))) return;
             if(!GetCursorPos(out var p)) return;
@@ -145,9 +161,7 @@ namespace WindowShelf
             if(now-entered>=dwell[Delay.SelectedIndex])
             {
                 // Don't intercept full-screen video and games.
-                var active=GetForegroundWindow();
-                if(GetWindowRect(active,out var rect) && rect.Left<=b.Left && rect.Right>=b.Right &&
-                    rect.Top<=b.Top && rect.Bottom>=b.Bottom && (Style(active,-16)&0xC00000)==0) return;
+                if(BlocksEdge(GetForegroundWindow(),b)) return;
                 Open(true);
             }
         }
@@ -238,6 +252,7 @@ namespace WindowShelf
             checkAt=0;
         }
         internal void ResumeStored(int priorOwner) => shelf.ResumeStored(priorOwner);
+        internal void Reconnect() => shelf.Reconnect();
         public void RestoreAll()
         {
             shelf.RestoreAll();
@@ -357,6 +372,7 @@ namespace WindowShelf
 
         void ExitClick(object s,EventArgs e)
         {
+            Diagnostics.Write("exit requested");
             exiting=true;
             Application.Current.Shutdown();
         }

@@ -9,6 +9,8 @@ namespace WindowShelf
     internal static class Rescue
     {
         internal static string Exe => System.Reflection.Assembly.GetEntryAssembly().Location;
+        internal const int FaultCode=0x5753;
+        internal static bool AfterFault;
         static Process guard;
         static EventWaitHandle stop;
         internal static bool Ready
@@ -27,12 +29,13 @@ namespace WindowShelf
                 using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,signal))
                 {
                     stop=new EventWaitHandle(false,EventResetMode.ManualReset,signal+".stop");
-                    guard=Process.Start(new ProcessStartInfo(Exe,"--watch "+Pid+" "+signal)
+                    string mode=AfterFault?"--watch-retry ":"--watch ";
+                    guard=Process.Start(new ProcessStartInfo(Exe,mode+Pid+" "+signal)
                         {UseShellExecute=false,CreateNoWindow=true});
                     if(ready.WaitOne(3500) && Ready) return true;
                 }
             }
-            catch(Exception) { }
+            catch(Exception ex) { Diagnostics.Write("helper start failed",ex); }
             ReleaseIdle();
             return false;
         }
@@ -46,8 +49,18 @@ namespace WindowShelf
             guard=null;
         }
 
-        internal static void Watch(int pid, string signal)
+        internal static bool Retryable(int code,bool retry,TimeSpan uptime)
         {
+            // Only program faults. Explicit exit, session end and administrative
+            // termination must leave the app stopped.
+            if(retry && uptime<TimeSpan.FromMinutes(2)) return false;
+            return code==FaultCode || code==unchecked((int)0xe0434352) || code==unchecked((int)0xc0000005);
+        }
+
+        internal static void Watch(int pid, string signal,bool retry)
+        {
+            var uptime=Stopwatch.StartNew();
+            int code;
             try
             {
                 using(var p=Process.GetProcessById(pid))
@@ -59,9 +72,31 @@ namespace WindowShelf
                     if (!string.Equals(p.MainModule.FileName,Exe,StringComparison.OrdinalIgnoreCase)) return;
                     ready.Set();
                     if(WaitHandle.WaitAny(new WaitHandle[]{exited,done})==1) return;
+                    code=p.ExitCode;
                 }
             }
-            catch(Exception) {return;}
+            catch(Exception ex) {Diagnostics.Write("helper wait failed",ex);return;}
+            Diagnostics.Write($"main {pid} ended code=0x{code:X8}");
+            if(Retryable(code,retry,uptime.Elapsed))
+            {
+                try
+                {
+                    Diagnostics.Write("retry after program fault");
+                    using(var next=Process.Start(new ProcessStartInfo(Exe,"--tray --retry"){UseShellExecute=false}))
+                    {
+                        // Give a replacement a chance to adopt the tagged windows.
+                        // Only restore those still tagged with the dead owner's PID.
+                        for(int i=0;i<50 && !next.WaitForExit(100);i++)
+                        {
+                            bool remaining=false;
+                            foreach(var h in All())
+                                if(GetProp(h,Marker)==(IntPtr)pid) {remaining=true; break;}
+                            if(!remaining) break;
+                        }
+                    }
+                }
+                catch(Exception ex) {Diagnostics.Write("retry launch failed",ex);}
+            }
             Recover(pid);
         }
 
@@ -100,8 +135,19 @@ namespace WindowShelf
         static readonly IntPtr tag=(IntPtr)Pid;
         static bool Matches(Entry item) => OwnerPid(item.Hwnd)==item.Pid && GetProp(item.Hwnd,Marker)==tag;
 
-        // An explicit update handoff adopts only windows already marked by
-        // WindowShelf. Normal launches still restore orphaned windows.
+        internal void Reconnect()
+        {
+            var previous=new HashSet<int>();
+            foreach(var h in All())
+            {
+                int owner=GetProp(h,Marker).ToInt32();
+                if(owner>0 && owner!=Pid) previous.Add(owner);
+            }
+            foreach(int owner in previous) ResumeStored(owner);
+            Diagnostics.Write("reconnected count="+Items.Count);
+        }
+
+        // An explicit update handoff adopts only windows already marked by WindowShelf.
         internal void ResumeStored(int priorOwner)
         {
             if(priorOwner<=0 || priorOwner==Pid) return;
@@ -116,7 +162,7 @@ namespace WindowShelf
                 if(!ready || !SetProp(h,Marker,tag))
                 {
                     ShowWindowAsync(h,8);
-                    Warning("更新时未能接管窗口，已请求重新显示。");
+                    Warning("未能接管窗口，已请求重新显示。");
                     continue;
                 }
                 Items.Add(item);
@@ -182,7 +228,8 @@ namespace WindowShelf
         {
             if(Items.Count!=0 && !Rescue.Ready && !Rescue.Ensure())
             {
-                RestoreAll();
+                // Don't reset a pending restore's timeout on every timer tick.
+                foreach(var item in Items.ToArray()) if(!item.Restoring) Restore(item,false);
                 Warning("恢复保护已停止，正在还原窗口。");
             }
             foreach(var item in Items.ToArray())

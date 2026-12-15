@@ -67,14 +67,33 @@ class Verify
     static Process Start(string args) => Process.Start(new ProcessStartInfo(Rescue.Exe,args){CreateNoWindow=true,UseShellExecute=false});
     [STAThread] public static int Main(string[] args)
     {
-        if(args.Length>0 && args[0]=="--watch") {WindowShelf.Program.Main(args);return 0;}
+        if(args.Length>0 && args[0]=="--desktop-test") {Thread.Sleep(6000);return 0;}
+        if(args.Length>0 && (args[0]=="--watch" || args[0]=="--watch-retry")) {WindowShelf.Program.Main(args);return 0;}
+        if(args.SequenceEqual(new[]{"--tray","--retry"}))
+        {
+            // Restrict the retry fixture to the window tagged by our own test child.
+            var h=All().FirstOrDefault(x=>GetProp(x,"WindowShelf.QA.Fault")!=(IntPtr)0 &&
+                Caption(x).StartsWith("WindowShelf QA "));
+            if(h==IntPtr.Zero) return 7;
+            var old=GetProp(h,"WindowShelf.QA.Fault");
+            if(old==IntPtr.Zero || old!=GetProp(h,Marker)) return 8;
+            RemoveProp(h,"WindowShelf.QA.Fault");
+            Rescue.AfterFault=true;
+            var recovered=new Shelf();
+            recovered.ResumeStored(old.ToInt32());
+            if(recovered.Items.Count!=1 || recovered.Items[0].Hwnd!=h) return 9;
+            Thread.Sleep(900);
+            Environment.Exit(Rescue.FaultCode);
+        }
         if(args.Length>0 && args[0]=="fixture") return Fixture();
-        if(args.Length>0 && args[0]=="crash")
+        if(args.Length>0 && (args[0]=="crash" || args[0]=="fault"))
         {
             var h=(IntPtr)long.Parse(args[1]);
             if(OwnerPid(h)!=int.Parse(args[2]) || !Caption(h).StartsWith("WindowShelf QA ")) return 2;
             if(!new Shelf().Store(new Entry(h))) return 3;
             Thread.Sleep(400);
+            if(args[0]=="fault" && SetProp(h,"WindowShelf.QA.Fault",(IntPtr)Pid))
+                Environment.Exit(Rescue.FaultCode);
             Environment.Exit(IsWindowVisible(h)?4:0);
         }
 
@@ -89,6 +108,24 @@ class Verify
             }
             Check(handles.Length==3 && handles.All(Eligible),"3 fixture windows eligible");
             var a=handles[0];var b=handles[1];var c=handles[2];
+            Check(!Rescue.Retryable(0,false,TimeSpan.FromHours(1)) &&
+                !Rescue.Retryable(1,false,TimeSpan.Zero) &&
+                !Rescue.Retryable(Rescue.FaultCode,true,TimeSpan.FromSeconds(10)) &&
+                Rescue.Retryable(Rescue.FaultCode,true,TimeSpan.FromMinutes(3)),"no restart on exit; retry limit");
+            using(var child=Start("fault "+a.ToInt64()+" "+fixture.Id))
+            {
+                Check(child.WaitForExit(8000) && child.ExitCode==Rescue.FaultCode,"simulated program fault");
+                bool adopted=false;
+                for(int j=0;j<100;j++)
+                {
+                    var owner=GetProp(a,Marker);
+                    if(owner!=IntPtr.Zero && owner!=(IntPtr)child.Id && !IsWindowVisible(a)) adopted=true;
+                    if(adopted && owner==IntPtr.Zero && IsWindowVisible(a)) break;
+                    Pump(80);
+                }
+                Check(adopted,"fault retry reconnected the hidden fixture");
+                Check(GetProp(a,Marker)==IntPtr.Zero && IsWindowVisible(a),"second fault restores instead of looping");
+            }
             using(var child=Start("crash "+a.ToInt64()+" "+fixture.Id))
             {
                 Check(child.WaitForExit(7000) && child.ExitCode==0,"abrupt host exit while stored");
@@ -150,6 +187,9 @@ class Verify
             IntPtr handle=new WindowInteropHelper(drawer).Handle;
             Check(IsWindowVisible(handle) && (Style(handle)&ToolWindow)!=0 && (Style(handle)&0x40000)==0,"drawer has tool-window style");
             Check(!Eligible(handle),"own window excluded");
+            PostMessage(handle,RegisterWindowMessage("TaskbarCreated"),IntPtr.Zero,IntPtr.Zero);
+            Pump(1550);
+            Check(IsWindowVisible(handle),"drawer survives taskbar recreation message");
             Capture("empty");
             Click("Gear");
             Capture("settings");

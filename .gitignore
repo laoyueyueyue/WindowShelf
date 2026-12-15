@@ -1,6 +1,8 @@
 **/bin/
 **/obj/
 .vs/
+.acl-recovery/
+buildtmp/
 *.user
 *.suo
 *.lnk

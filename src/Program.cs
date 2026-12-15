@@ -11,9 +11,9 @@ namespace WindowShelf
     {
         [STAThread] public static void Main(string[] args)
         {
-            if(args.Length==3 && args[0]=="--watch" && int.TryParse(args[1],out int parent))
+            if(args.Length==3 && (args[0]=="--watch" || args[0]=="--watch-retry") && int.TryParse(args[1],out int parent))
             {
-                Rescue.Watch(parent,args[2]);
+                Rescue.Watch(parent,args[2],args[0]=="--watch-retry");
                 return;
             }
             bool rescue=Array.IndexOf(args,"--restore")>=0;
@@ -34,18 +34,32 @@ namespace WindowShelf
                     int priorOwner=0;
                     bool resume=!rescue && args.Length>=2 && args[0]=="--resume" &&
                         int.TryParse(args[1],out priorOwner) && priorOwner>0;
-                    if(!resume) Rescue.Recover();
-                    if(rescue) return;
+                    if(rescue) { Rescue.Recover(); return; }
+                    Rescue.AfterFault=Array.IndexOf(args,"--retry")>=0;
+                    Diagnostics.Write("start "+typeof(Program).Assembly.GetName().Version+" retry="+Rescue.AfterFault);
+                    AppDomain.CurrentDomain.UnhandledException+=(s,e)=>
+                        Diagnostics.Write("unhandled",e.ExceptionObject as Exception);
                     var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
                     var drawer=new Drawer();
+                    if(!Rescue.Ensure()) Diagnostics.Write("recovery helper unavailable");
+                    // Markers disappear on window destruction. The mutex excludes other
+                    // live instances, even after the host closed both app processes.
                     if(resume) drawer.ResumeStored(priorOwner);
+                    else drawer.Reconnect();
                     var openWait=ThreadPool.RegisterWaitForSingleObject(show,(o,t)=>drawer.Dispatcher.BeginInvoke(new Action(()=>drawer.Open())),null,-1,false);
                     var allWait=ThreadPool.RegisterWaitForSingleObject(all,(o,t)=>drawer.Dispatcher.BeginInvoke(new Action(drawer.RestoreAll)),null,-1,false);
                     app.Exit+=(s,e)=>drawer.Cleanup();
                     if(Array.IndexOf(args,"--tray")<0) drawer.Open();
                     app.Run();
+                    Diagnostics.Write("normal exit");
                     openWait.Unregister(null);
                     allWait.Unregister(null);
+                }
+                catch(Exception error)
+                {
+                    Diagnostics.Write("main fault",error);
+                    if(!Rescue.Ready) Rescue.Recover();
+                    Environment.ExitCode=Rescue.FaultCode;
                 }
                 finally {mutex.ReleaseMutex();}
             }

@@ -23,6 +23,7 @@ namespace WindowShelf
         [DllImport("user32")] static extern bool IsWindowEnabled(IntPtr h);
         [DllImport("user32")] internal static extern bool IsHungAppWindow(IntPtr h);
         [DllImport("user32")] static extern IntPtr GetShellWindow();
+        [DllImport("user32",CharSet=CharSet.Unicode)] internal static extern int RegisterWindowMessage(string message);
         [DllImport("user32")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32")] internal static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, int flag);
@@ -64,6 +65,17 @@ namespace WindowShelf
         {
             GetWindowThreadProcessId(h, out int id);
             return id;
+        }
+
+        internal static bool BlocksEdge(IntPtr active,System.Drawing.Rectangle screen)
+        {
+            if(active==IntPtr.Zero || active==GetShellWindow() || (Style(active)&ToolWindow)!=0 ||
+                (Style(active,-16)&0xC00000)!=0) return false;
+            var cls=new StringBuilder(256);
+            GetClassName(active,cls,cls.Capacity);
+            if(cls.ToString()=="WorkerW" || cls.ToString()=="Progman") return false;
+            return GetWindowRect(active,out var rect) && rect.Left<=screen.Left && rect.Right>=screen.Right &&
+                rect.Top<=screen.Top && rect.Bottom>=screen.Bottom;
         }
 
         internal static bool Eligible(IntPtr h)
